@@ -1,43 +1,72 @@
-# Move off the legacy Android signing key
+# Plate Check 3: migration and signing
 
-**Status: not migrated.** The old signing key was distributed in the public
-repository. Treat prior copies of that key as exposed. Do not use it for a new
-distribution or advertise the legacy APK to new users. No credentials are
-needed to review or test the application changes on a non-release branch.
+**Do not uninstall the legacy app before checking your migrated data.** The
+legacy signing key was exposed and must not be reused. Cutting a new release
+with the same package and an unrelated new key would block updates to the
+legacy install. Plate Check 3 therefore uses the separate application ID
+`com.yas369.platecheck.secure`. The old app is `com.yas369.platecheck`.
+Source namespaces and Android component class names remain unchanged.
 
-## Recommended route if the app is still sideload-only
+## 1. Set up private signing as the repository owner
 
-1. Confirm which devices have the legacy app, whether any Play track already
-   exists, and who owns the publishing account. Leave the legacy app installed
-   on each device. Open **Me → Export backup** and save each device's backup
-   to a location the user controls. The file can contain health, activity, and
-   profile information, so don't commit or post it.
-2. For a clean migration, make a new application ID and sign that build with
-   a fresh key. The distinct ID allows the app to be installed alongside the
-   legacy one. For Play, use Play App Signing and a private upload key. For
-   sideload-only distribution, keep the new signing key and passwords in
-   protected release secrets. Do not copy them into this repository or chat.
-3. Configure the release workflow to use only the new signing credentials and
-   fail if they are missing. Version and distribute the new app separately
-   during migration. Do not overwrite the old download as part of a test.
-4. On a real Android phone, keep the old app installed while installing the
-   new one and importing the backup. Verify the profile, several dated food
-   entries, a custom food, and step/workout history, then restart the new app
-   and verify the data again. Re-enable app permissions and notifications in
-   the new install. Test that a second new-key build updates the new app
-   without deleting data.
-5. Only after migration is verified, retire the old public download, stop
-   automatic release builds using the legacy key, and remove the key and
-   credentials from active source. Removing old copies from history may
-   reduce accidental reuse, but cannot make an exposed key private again.
-   Do not remove the old installation until its data is verified in the new
-   one and the user is ready.
+Run the following on your own Windows computer from a checkout of this branch,
+with PowerShell 7, a JDK's `keytool` on PATH, and `gh` authenticated as the
+repository administrator. Use `gh auth login --hostname github.com` if needed.
 
-If the app is already distributed through Google Play, check the actual
-app-signing certificate and the upload certificate before choosing a route.
-A reset of an upload key and an upgrade of the app-signing key are different
-operations. If keeping the application ID and in-place updates is essential,
-verify the available rotation path against the Android versions already in
-use before changing anything.
+```powershell
+pwsh -File .\scripts\setup-android-signing.ps1
+```
 
-[Android app signing documentation](https://developer.android.com/studio/publish/app-signing)
+The script uses a private PKCS12 keystore outside the checkout (by default
+`%LOCALAPPDATA%\PlateCheckSigning\plate-check.p12`). Choose a unique, strong
+password and save it separately, and back up the encrypted keystore to a
+trusted user-controlled location. **GitHub cannot return stored secret
+values, so GitHub Actions is not your key backup.** Never post the keystore
+or password in chat, a commit, an artifact, or an issue.
+
+The script creates the GitHub Actions environment `android-signing` if it
+doesn't exist, with branch rules for only `dot/plate-check-signing` and `main`.
+It refuses an existing environment with broader access. Values in the
+environment: two secrets (`ANDROID_KEYSTORE_B64`, `ANDROID_KEYSTORE_PASSWORD`)
+and two nonsecret variables (`ANDROID_KEY_ALIAS`, `ANDROID_CERT_SHA256`).
+Restrict write access to both allowed branches. Consider a required reviewer
+on the environment if another trusted maintainer can approve the signing run.
+
+## 2. Produce and verify a candidate without publishing
+
+In **Actions → Android APK → Run workflow**, select
+`dot/plate-check-signing` for the first rehearsal. The workflow checks Flutter,
+builds the APK, verifies the new certificate fingerprint and application ID,
+and uploads a candidate and its SHA-256 checksum. The workflow never creates
+a GitHub release. A successful debug-only check is not a signed candidate.
+
+Keep the legacy app and its backup:
+
+1. Open **Me → Export backup** in the legacy app and save the file locally.
+   Treat it as private: it can include food, activity, and profile details.
+2. Install the verified Plate Check 3 candidate beside the legacy app. Open
+   **Me → Import backup** in Plate Check 3 and select the saved file.
+3. Check the profile, custom foods, dated log entries, and movement history.
+   Restart Plate Check 3 and check that they persist. Re-enable reminders
+   and activity permissions in the new app as desired. The app can only
+   migrate entries that exist in the exported backup.
+4. Build a second candidate with the same key and a higher version. It should
+   install over Plate Check 3 and keep all its data. Do not retire the legacy
+   installation until the owner verifies this workflow.
+
+## 3. Publish intentionally after approval
+
+Once the owner has verified the migration and approved a public release,
+merge the reviewed branch. Re-run the signing workflow for `main` and inspect
+its package, certificate, checksum, and source commit. Create a new release
+manually for that exact commit, tag it as a new v3 release, and attach only the
+verified `plate-check-3.apk` and checksum. Explain the side-by-side data
+transfer in release notes. Do not overwrite the legacy APK; keep its old
+release and download available at the version-specific legacy URL while its
+existing users migrate. Update the recommended download only after verification.
+
+No history rewrite is necessary for this move. Removing the exposed file from
+the active branch does not make earlier copies private. Do not rely on the
+legacy signing identity for new installs.
+
+[Android app signing](https://developer.android.com/studio/publish/app-signing)

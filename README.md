@@ -46,15 +46,14 @@ backup and exports you share may store a copy elsewhere.
 
 ## Install on your Android phone
 
-1. On your phone, open
-   **<https://github.com/yas369/food-tracker/releases/latest/download/plate-check.apk>**.
-2. Open the downloaded file. If Android asks, allow your browser to
-   *install unknown apps* (a one-time switch).
-3. Install it over the earlier version: don't uninstall first, or your log is
-   erased.
+Plate Check 3 is a separate app from the legacy build. Install only from the
+project's [GitHub Releases](https://github.com/yas369/food-tracker/releases) once
+a verified release has been published.
 
-Every push to `main` builds a new APK (GitHub Actions → *Android APK*) and
-publishes it at the same link.
+If you already use the legacy app, keep it installed. Open **Me → Export
+backup**, install **Plate Check 3** alongside it, and use **Me → Import backup**
+in the new app. Verify your logs before removing the old app. Later Plate Check 3
+updates can install over Plate Check 3 and preserve its data.
 
 ## Your data
 
@@ -152,11 +151,7 @@ flutter build web     # a browser copy of the same app, handy for a quick look
 
 ### Release signing
 
-The current sideloaded release uses a publicly exposed legacy signing key.
-Treat that key as compromised, and do not distribute new installs under that
-release identity. Removing the file from the current branch does not make the
-key secret again, and merely changing the key can break in-place updates.
-
-See the [release migration plan](docs/release-migration.md) before publishing.
-The existing signing configuration and public download are unchanged by these
-application fixes.
+Plate Check 3 uses a new app ID and a private signing key. The historical
+sideloaded signing key was publicly exposed and must not be reused.
+[Migration and signing instructions](docs/release-migration.md) cover the
+private candidate build, Android data check, and manual publication.
