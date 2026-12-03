@@ -10,9 +10,12 @@ import 'package:flutter/material.dart' show ThemeMode;
 import 'logic.dart';
 import 'models.dart';
 import 'reminders.dart';
+import 'services/backup.dart';
 import 'services/notifications.dart';
 import 'services/steps.dart';
 import 'services/storage.dart';
+
+enum RestoreResult { restored, invalid, missing, failed }
 
 class AppStore extends ChangeNotifier {
   AppStore({Storage? storage, Notifications? notifications, StepSensor? steps, DateTime Function()? clock})
@@ -29,7 +32,7 @@ class AppStore extends ChangeNotifier {
   final DateTime Function() _clock;
 
   AppData d = AppData();
-  late Calc c = Calc(d);
+  late Calc c = Calc(d, currentDay: () => today);
   bool loaded = false;
 
   // Reminder status, for the Me screen.
@@ -48,7 +51,8 @@ class AppStore extends ChangeNotifier {
 
   Future<void> init() async {
     d = await storage.load();
-    c = Calc(d);
+    c = Calc(d, currentDay: () => today);
+    _captureTargets();
     loaded = true;
     notifyListeners();
     try {
@@ -64,12 +68,42 @@ class AppStore extends ChangeNotifier {
 
   Future<void> _saving = Future.value();
   Timer? _plan;
+  bool saveFailed = false;
+  bool restoring = false;
+
+  void _captureTargets([Calc? calc]) {
+    final source = calc ?? c;
+    final data = source.d;
+    for (final day in data.log.keys) {
+      if (day != today && !data.dailyTargets.containsKey(day)) {
+        final target = source.liveTarget(day);
+        if (target > 0) data.dailyTargets[day] = target;
+      }
+    }
+    final target = source.liveTarget(today);
+    if (target > 0) data.dailyTargets[today] = target;
+  }
+
+  void _updateSaveStatus(bool failed) {
+    if (saveFailed == failed) return;
+    saveFailed = failed;
+    notifyListeners();
+  }
 
   /// Save now; re-plan reminders shortly after (several quick changes → one re-plan).
   void save({bool reminders = true}) {
-    d.savedAt = DateTime.now().millisecondsSinceEpoch;
+    if (restoring) return;
+    _captureTargets();
+    d.savedAt = now.millisecondsSinceEpoch;
     final snapshot = AppData.fromJson(jsonDecode(jsonEncode(d.toJson())));
-    _saving = _saving.then((_) => storage.save(snapshot)).catchError((_) {});
+    _saving = _saving.then((_) async {
+      try {
+        await storage.save(snapshot);
+        _updateSaveStatus(false);
+      } catch (_) {
+        _updateSaveStatus(true);
+      }
+    });
     if (reminders) {
       _plan?.cancel();
       _plan = Timer(const Duration(milliseconds: 800), reschedule);
@@ -235,6 +269,7 @@ class AppStore extends ChangeNotifier {
   /// 30 seconds. An unsaved reading isn't lost: the counter is a running total,
   /// so the next reading after a restart makes up the difference.
   void _onSteps(double count, int boot, int at) {
+    if (restoring) return;
     recordSteps(d.move, count, boot, at, today);
     final t = DateTime.now().millisecondsSinceEpoch;
     if (t - _stepsSavedAt > 30000) {
@@ -343,24 +378,50 @@ class AppStore extends ChangeNotifier {
 
   // ---------- Data ----------
 
-  /// Replace everything with a backup. Returns false if it isn't one.
-  bool importBackup(String raw) {
+  Future<RestoreResult> importBackup(String raw) async {
+    final backup = decodeBackup(raw);
+    if (backup == null) return RestoreResult.invalid;
+    return await _replaceData(backup, preserveCurrent: true) ? RestoreResult.restored : RestoreResult.failed;
+  }
+
+  Future<RestoreResult> restorePrevious() async {
     try {
-      final j = jsonDecode(raw);
-      if (j is! Map || j['log'] is! Map) return false;
-      d = AppData.fromJson(Map<String, dynamic>.from(j));
-      c = Calc(d);
-      save();
-      return true;
+      final raw = await storage.readRecovery();
+      return raw == null ? RestoreResult.missing : await importBackup(raw);
     } catch (_) {
-      return false;
+      return RestoreResult.failed;
     }
   }
 
-  void eraseAll() {
-    d = AppData();
-    c = Calc(d);
-    save();
+  Future<bool> eraseAll() => _replaceData(AppData(), preserveCurrent: false);
+
+  Future<bool> _replaceData(AppData replacement, {required bool preserveCurrent}) async {
+    if (restoring) return false;
+    restoring = true;
+    notifyListeners();
+    try {
+      await _saving;
+      if (preserveCurrent) {
+        await storage.saveRecovery(d);
+      } else {
+        await storage.clearRecovery();
+      }
+      replacement.savedAt = now.millisecondsSinceEpoch;
+      final next = Calc(replacement, currentDay: () => today);
+      _captureTargets(next);
+      await storage.save(replacement);
+      d = replacement;
+      c = next;
+      _updateSaveStatus(false);
+      _plan?.cancel();
+      _plan = Timer(const Duration(milliseconds: 800), reschedule);
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      restoring = false;
+      notifyListeners();
+    }
   }
 
   // ---------- Setup-time helpers used by tests ----------
@@ -368,7 +429,8 @@ class AppStore extends ChangeNotifier {
   @visibleForTesting
   void replaceData(AppData data) {
     d = data;
-    c = Calc(d);
+    c = Calc(d, currentDay: () => today);
+    _captureTargets();
     loaded = true;
     notifyListeners();
   }

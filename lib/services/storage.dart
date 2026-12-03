@@ -17,6 +17,7 @@ import 'webview_migration.dart';
 
 const stateFileName = 'plate-check-state.json';
 const _webKey = 'plate-check.v1';
+const _recoveryName = 'plate-check-before-restore.json';
 
 class Storage {
   File? _file;
@@ -57,10 +58,44 @@ class Storage {
   Future<void> save(AppData d) async {
     final json = jsonEncode(d.toJson());
     if (kIsWeb) {
-      await (await SharedPreferences.getInstance()).setString(_webKey, json);
+      await _savePreference(_webKey, json);
       return;
     }
-    final f = await _stateFile();
+    await _writeAtomically(await _stateFile(), json);
+  }
+
+  Future<void> _savePreference(String key, String data) async {
+    if (!await (await SharedPreferences.getInstance()).setString(key, data)) {
+      throw StateError('Could not write Plate Check data');
+    }
+  }
+
+  Future<File> _recoveryFile() async => File('${(await _stateFile()).parent.path}/$_recoveryName');
+
+  Future<void> saveRecovery(AppData d) async {
+    final json = jsonEncode(d.toJson());
+    if (kIsWeb) return _savePreference(_recoveryName, json);
+    await _writeAtomically(await _recoveryFile(), json);
+  }
+
+  Future<String?> readRecovery() async {
+    if (kIsWeb) return (await SharedPreferences.getInstance()).getString(_recoveryName);
+    final f = await _recoveryFile();
+    return await f.exists() ? await f.readAsString() : null;
+  }
+
+  Future<void> clearRecovery() async {
+    if (kIsWeb) {
+      if (!await (await SharedPreferences.getInstance()).remove(_recoveryName)) {
+        throw StateError('Could not remove recovery data');
+      }
+      return;
+    }
+    final f = await _recoveryFile();
+    if (await f.exists()) await f.delete();
+  }
+
+  Future<void> _writeAtomically(File f, String json) async {
     final tmp = File('${f.path}.tmp');
     await tmp.writeAsString(json, flush: true);
     await tmp.rename(f.path);

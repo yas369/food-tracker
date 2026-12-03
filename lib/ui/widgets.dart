@@ -458,18 +458,19 @@ class _RingPainter extends CustomPainter {
 
 /// Bars for a run of days, with a dashed limit or goal line.
 class DayBars extends StatelessWidget {
-  const DayBars({super.key, required this.values, required this.labels, required this.colors, this.line, this.lineLabel, this.highlight, this.height = 180});
+  const DayBars({super.key, required this.values, required this.labels, required this.colors, this.line, this.lineLabel, this.targets, this.highlight, this.height = 180});
   final List<double> values;
   final List<String> labels;
   final List<List<Color>?> colors; // null = empty day
   final double? line;
   final String? lineLabel;
+  final List<double>? targets;
   final int? highlight;
   final double height;
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
-    final max = [...values, (line ?? 0) * 1.25, 1.0].reduce(math.max);
+    final max = [...values, ...?targets?.map((v) => v * 1.10), (line ?? 0) * 1.25, 1.0].reduce(math.max);
     return Column(
       children: [
         SizedBox(
@@ -505,6 +506,14 @@ class DayBars extends StatelessWidget {
                       ],
                     ),
                   ),
+                  for (var i = 0; i < (targets?.length ?? 0); i++)
+                    if (targets![i] > 0)
+                      Positioned(
+                        left: i * box.maxWidth / values.length + 2,
+                        width: math.max(1.0, box.maxWidth / values.length - 4),
+                        bottom: targets![i] / max * box.maxHeight,
+                        child: Container(height: 2, color: p.green),
+                      ),
                   if (line != null && line! > 0)
                     Positioned(
                       left: 0,

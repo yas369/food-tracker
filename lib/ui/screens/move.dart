@@ -214,7 +214,7 @@ class _MoveScreenState extends State<MoveScreen> {
           _row(p, 'Workouts', '${fmt(burnt - sk)} kcal'),
           gap8,
           Muted(c.moveCredit
-              ? 'Added to today’s food limit: ${fmt(c.baseTarget)} + ${fmt(burnt)} = ${fmt(c.dailyTarget(k))} kcal. Estimates from your weight (${fmtQty(c.bodyKg)} kg). The first ${fmt(Calc.baseSteps)} steps are everyday moving about, already in your limit.'
+              ? 'Added to today’s food limit: ${fmt(c.baseTarget)} + ${fmt(burnt)} = ${fmt(c.dailyTarget(k))} kcal. Estimates from your weight (${fmtQty(c.bodyKg)} kg). The first ${fmt(Calc.baseSteps)} steps are everyday moving about, already in your limit. Walks and jogs use the higher of the step and workout estimates, not both.'
               : 'Not added to your food limit (switch it on in Settings below). Estimates from your weight (${fmtQty(c.bodyKg)} kg).'),
           gap8,
           Muted('Distance is steps × your stride of ${fmt(c.strideCm)} cm${c.strideMeasured ? ', as you measured it' : ', estimated from your height. Measure it in Settings below for a truer distance'}. Distance doesn’t change calories burnt; steps do.'),

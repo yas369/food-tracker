@@ -1,8 +1,8 @@
 # Plate Check: food tracker
 
 A personal Android app for tracking food, built to stop overeating. It's
-written in [Flutter](https://flutter.dev). No account, no server, and no data
-leaves the phone.
+written in [Flutter](https://flutter.dev). No Plate Check account or server. The app stores your data locally; Android
+backup and exports you share may store a copy elsewhere.
 
 ## What it does
 
@@ -37,7 +37,8 @@ leaves the phone.
   (yoga, surya namaskar, walk, cycling…), and calories burnt from MET values:
   (MET − 1) × kg × hours, and 0.0004 kcal × kg per step above 2,500 a day.
   With "add calories I burn" on, the limit starts from a desk-job baseline and
-  grows with what you burn, so nothing is counted twice.
+  grows as you move. For walking and jogging, it uses the higher of the step
+  and workout estimates instead of adding both.
 - **Progress.** Streak and weekly stats, a 14-day chart against your limit, a
   donut of calories from low / medium / high foods, a split by meal, and
   plain-language insights. Charts appear after three days of logging; each
@@ -45,15 +46,14 @@ leaves the phone.
 
 ## Install on your Android phone
 
-1. On your phone, open
-   **<https://github.com/yas369/food-tracker/releases/latest/download/plate-check.apk>**.
-2. Open the downloaded file. If Android asks, allow your browser to
-   *install unknown apps* (a one-time switch).
-3. Install it over the earlier version: don't uninstall first, or your log is
-   erased.
+Plate Check 3 is a separate app from the legacy build. Install only from the
+project's [GitHub Releases](https://github.com/yas369/food-tracker/releases) once
+a verified release has been published.
 
-Every push to `main` builds a new APK (GitHub Actions → *Android APK*) and
-publishes it at the same link.
+If you already use the legacy app, keep it installed. Open **Me → Export
+backup**, install **Plate Check 3** alongside it, and use **Me → Import backup**
+in the new app. Verify your logs before removing the old app. Later Plate Check 3
+updates can install over Plate Check 3 and preserve its data.
 
 ## Your data
 
@@ -61,17 +61,22 @@ Everything is one JSON file in the app's private storage,
 `plate-check-state.json`, which Android's own backup covers. Every change is
 saved immediately (written to a temporary file and renamed, so a crash can't
 leave half a file). *Export backup* opens the share sheet; *Import backup*
-restores one.
+checks the file before restoring it and reports success only after it saves.
+The app keeps one private pre-restore copy. Use **Me → Recover previous data**
+to switch back, or **Erase everything** to delete the current data and that copy.
+System backups and files you have already shared are separate.
 
-**Moving from the earlier version.** Versions before 2.0 were a web page
-inside the app. On first start, 2.0 picks up their data automatically: it reads
-the same save file if there is one, and otherwise recovers the data from that
-version's browser storage (a hidden WebView at the old address reads it back
-once). Backups from the earlier version import unchanged.
+**Older backups.** Plate Check 3 can read backups exported by older versions.
+Transfer from the legacy app explicitly with **Me → Export backup** and
+**Me → Import backup**; the separate Android apps have independent storage.
 
 Calorie values are approximate home-style portions and can be off by 20% or
 more. Oil and ghee cause most of the error, which is why they have their own
 entries.
+
+Historical progress keeps the daily limits Plate Check recorded at the time.
+For older entries with no recorded limit, it saves a one-time estimate from
+the current plan; it cannot recover the original limit.
 
 ## Reminders
 
@@ -142,13 +147,9 @@ flutter build web     # a browser copy of the same app, handy for a quick look
 | `test/` | Unit tests and screen tests (including a 360 px-wide phone in both themes) |
 | `archive/web-v1/` | The original web version, kept for reference; not built or shipped |
 
-### The signing key
+### Release signing
 
-`android/app/plate-check.keystore` is committed on purpose, and it's the same
-key the earlier version used. Android only installs an update signed with the
-same key as the app already on the phone. With a new key per build, every
-update would mean uninstalling, which erases your log. The trade-off is that
-anyone who can read this repo could sign an APK as "Plate Check". That's
-harmless as long as you only install from your own releases link. Before ever
-publishing to the Play Store, generate a new key and keep it out of the repo
-(GitHub Actions secrets).
+Plate Check 3 uses a new app ID and a private signing key. The historical
+sideloaded signing key was publicly exposed and must not be reused.
+[Migration and signing instructions](docs/release-migration.md) cover the
+private candidate build, Android data check, and manual publication.
