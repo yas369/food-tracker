@@ -150,6 +150,18 @@ void main() {
     expect(jsonEncode(again.toJson()), jsonEncode(d.toJson()));
   });
 
+  test('walking and steps do not add twice, but other workouts still count', () {
+    const day = '2026-09-26';
+    final d = AppData(
+      profile: Profile(weight: 70),
+      move: Move(days: {day: 10500}, workouts: {day: const [Workout('walk', 30, 1), Workout('cycle', 30, 2)]}),
+    );
+    final c = Calc(d);
+    expect(c.burntOn(day), 427); // 224 step kcal + 203 cycling kcal
+    d.move.days.clear();
+    expect(c.burntOn(day), 319); // 115.5 walking kcal + 203 cycling kcal
+  });
+
   test('a reading older than the last one is skipped (it is already counted)', () {
     final mv = Move();
     final boot = DateTime(2026, 9, 20).millisecondsSinceEpoch;

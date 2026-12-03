@@ -36,6 +36,16 @@ class PlateCheckApp extends StatelessWidget {
           theme: buildTheme(Brightness.light),
           darkTheme: buildTheme(Brightness.dark),
           themeMode: store.themeMode,
+          builder: (context, child) => Stack(
+            fit: StackFit.expand,
+            children: [
+              child!,
+              if (store.restoring) ...[
+                const ModalBarrier(color: Colors.black38, dismissible: false),
+                const Center(child: CircularProgressIndicator(semanticsLabel: 'Saving data')),
+              ],
+            ],
+          ),
           home: store.loaded ? HomeShell(store: store) : const _Starting(),
         ),
       );
@@ -171,6 +181,14 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                 Expanded(child: Text(_title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
               ]),
             ),
+            if (store.saveFailed)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(children: [
+                  const Expanded(child: Text('Changes could not be saved.')),
+                  TextButton(onPressed: () => store.save(), child: const Text('Retry')),
+                ]),
+              ),
             Expanded(
               child: switch (tab) {
                 0 => TodayScreen(store: store, day: day, onDay: (d) => setState(() => day = d), goMe: () => openGoal(context, store)),

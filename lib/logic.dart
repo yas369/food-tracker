@@ -153,7 +153,8 @@ double _roundTo(double q, double step) => math.max(step, (q / step).round() * st
 /// Everything that needs the saved data.
 class Calc {
   final AppData d;
-  Calc(this.d);
+  final String Function()? currentDay;
+  Calc(this.d, {this.currentDay});
 
   // Foods
   List<Food> get allFoods => [...d.customFoods, ...foods];
@@ -183,7 +184,9 @@ class Calc {
   }
 
   /// A day's limit: the base plus what you burnt moving that day, if that's on.
-  int dailyTarget(String k) {
+  int dailyTarget(String k) => k == currentDay?.call() ? liveTarget(k) : (d.dailyTargets[k] ?? liveTarget(k));
+
+  int liveTarget(String k) {
     final b = baseTarget;
     return b > 0 && moveCredit ? b + burntOn(k) : b;
   }
@@ -200,7 +203,22 @@ class Calc {
   }
 
   List<Workout> workoutsOn(String k) => d.move.workouts[k] ?? const [];
-  int burntOn(String k) => (stepKcal(k) + workoutsOn(k).fold(0.0, (a, w) => a + workoutKcal(w))).round();
+  static bool overlapsSteps(Workout w) => w.id == 'walk' || w.id == 'jog';
+
+  int burntOn(String k) {
+    var onFoot = 0.0;
+    var other = 0.0;
+    for (final workout in workoutsOn(k)) {
+      if (overlapsSteps(workout)) {
+        onFoot += workoutKcal(workout);
+      } else {
+        other += workoutKcal(workout);
+      }
+    }
+    // The sensor reports a daily total, not which steps belong to a workout.
+    // Take the higher on-foot estimate instead of adding both.
+    return (math.max(stepKcal(k), onFoot) + other).round();
+  }
   /// Centimetres per step: your measured stride if you've walked a known
   /// distance, otherwise the usual walking estimate of 41.5% of your height.
   double get strideCm => d.move.stride ?? (d.profile?.height ?? 165) * 0.415;

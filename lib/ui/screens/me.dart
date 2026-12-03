@@ -83,27 +83,49 @@ class MeScreen extends StatelessWidget {
       ]),
       Group(title: 'Your data', children: [
         NavRow(icon: Icons.file_upload_outlined, title: 'Export backup', value: 'Save a copy of everything', onTap: () async {
-          final f = await store.storage.writeBackup(store.d, 'plate-check-backup-${store.today}.json');
-          await SharePlus.instance.share(ShareParams(files: [XFile(f.path, mimeType: 'application/json')], title: 'Plate Check backup'));
+          try {
+            final f = await store.storage.writeBackup(store.d, 'plate-check-backup-${store.today}.json');
+            await SharePlus.instance.share(ShareParams(files: [XFile(f.path, mimeType: 'application/json')], title: 'Plate Check backup'));
+          } catch (_) {
+            if (context.mounted) toast(context, 'Could not export your backup.');
+          }
         }),
         NavRow(icon: Icons.file_download_outlined, title: 'Import backup', onTap: () async {
-          final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
-          if (files.isEmpty || !context.mounted) return;
-          final raw = await files.first.xFile.readAsString();
-          if (!context.mounted || !await _confirm(context, 'Replace everything on this phone with this backup?')) return;
-          final done = store.importBackup(raw);
-          if (context.mounted) toast(context, done ? 'Backup restored' : 'That file isn’t a Plate Check backup');
+          try {
+            final files = await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: ['json']);
+            if (files.isEmpty || !context.mounted) return;
+            final raw = await files.first.xFile.readAsString();
+            if (!context.mounted || !await _confirm(context, 'Replace everything on this phone with this backup? Plate Check keeps a local recovery copy first.')) return;
+            final result = await store.importBackup(raw);
+            if (context.mounted) _showRestoreResult(context, result);
+          } catch (_) {
+            if (context.mounted) toast(context, 'Could not read that backup file.');
+          }
+        }),
+        NavRow(icon: Icons.history, title: 'Recover previous data', onTap: () async {
+          if (!await _confirm(context, 'Replace your current data with the copy saved before your last restore?')) return;
+          final result = await store.restorePrevious();
+          if (context.mounted) _showRestoreResult(context, result);
         }),
         NavRow(icon: Icons.delete_outline, title: 'Erase everything', danger: true, onTap: () async {
-          if (await _confirm(context, 'Erase all your logs, foods and settings from this phone? This can’t be undone.')) store.eraseAll();
+          if (!await _confirm(context, 'Erase all logs, foods, settings and the local recovery copy? This can’t be undone in Plate Check.')) return;
+          final done = await store.eraseAll();
+          if (context.mounted) toast(context, done ? 'Data erased' : 'Could not erase the data. Please try again.');
         }),
       ]),
       const Padding(
         padding: EdgeInsets.fromLTRB(4, 4, 4, 0),
-        child: Muted('Everything stays on this phone. Calorie values are typical home portions and can be off by 20% or more; oil and ghee are the usual culprits.'),
+        child: Muted('No Plate Check account or server. Android backup and files you export may put copies elsewhere. Calorie values are typical home portions and can be off by 20% or more; oil and ghee are the usual culprits.'),
       ),
     ]);
   }
+
+  void _showRestoreResult(BuildContext context, RestoreResult result) => toast(context, switch (result) {
+        RestoreResult.restored => 'Backup restored',
+        RestoreResult.invalid => 'That file is not a valid Plate Check backup.',
+        RestoreResult.missing => 'No previous restore copy is saved on this device.',
+        RestoreResult.failed => 'Could not save the restored data. Your current log was not replaced.',
+      });
 
   Future<bool> _confirm(BuildContext context, String msg) async =>
       await showDialog<bool>(

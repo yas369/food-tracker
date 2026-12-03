@@ -250,6 +250,7 @@ class AppData {
   Move move;
   int savedAt;
   Map<String, Map<String, int>> planPicks;
+  Map<String, int> dailyTargets; // calories recorded for each date
 
   AppData({
     this.profile,
@@ -262,13 +263,15 @@ class AppData {
     Move? move,
     this.savedAt = 0,
     Map<String, Map<String, int>>? planPicks,
+    Map<String, int>? dailyTargets,
   })  : settings = settings ?? Settings(),
         customFoods = customFoods ?? [],
         log = log ?? {},
         fired = fired ?? {},
         me = me ?? Me(),
         move = move ?? Move(),
-        planPicks = planPicks ?? {};
+        planPicks = planPicks ?? {},
+        dailyTargets = dailyTargets ?? {};
 
   factory AppData.fromJson(Map<String, dynamic> j) => AppData(
         profile: j['profile'] is Map ? Profile.fromJson(_m(j['profile'])) : null,
@@ -280,6 +283,7 @@ class AppData {
         pantry: j['pantry'] is List ? [for (final p in j['pantry']) '$p'] : null,
         move: Move.fromJson(_m(j['move'])),
         savedAt: _i(j['savedAt']),
+        dailyTargets: {for (final e in _m(j['dailyTargets']).entries) e.key: _i(e.value)},
         planPicks: {for (final e in _m(j['planPicks']).entries) e.key: {for (final p in _m(e.value).entries) p.key: _i(p.value)}},
       );
 
@@ -294,5 +298,6 @@ class AppData {
         'move': move.toJson(),
         'savedAt': savedAt,
         'planPicks': planPicks,
+        'dailyTargets': dailyTargets,
       };
 }
