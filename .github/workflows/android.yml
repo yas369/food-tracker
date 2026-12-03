@@ -68,9 +68,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          : "${ANDROID_KEYSTORE_B64:?Set the signing environment's ANDROID_KEYSTORE_B64 secret}"
-          : "${ANDROID_KEYSTORE_PASSWORD:?Set the signing environment's ANDROID_KEYSTORE_PASSWORD secret}"
-          : "${ANDROID_KEY_ALIAS:?Set the signing environment's ANDROID_KEY_ALIAS variable}"
+          [[ -n "${ANDROID_KEYSTORE_B64:-}" ]] || { echo 'Set ANDROID_KEYSTORE_B64 secret in the signing environment.'; exit 1; }
+          [[ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ]] || { echo 'Set ANDROID_KEYSTORE_PASSWORD secret in the signing environment.'; exit 1; }
+          [[ -n "${ANDROID_KEY_ALIAS:-}" ]] || { echo 'Set ANDROID_KEY_ALIAS variable in the signing environment.'; exit 1; }
           umask 077
           key_dir="$(mktemp -d "$RUNNER_TEMP/plate-signing.XXXXXX")"
           trap 'rm -rf -- "$key_dir"' EXIT

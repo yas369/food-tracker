@@ -66,11 +66,9 @@ The app keeps one private pre-restore copy. Use **Me → Recover previous data**
 to switch back, or **Erase everything** to delete the current data and that copy.
 System backups and files you have already shared are separate.
 
-**Moving from the earlier version.** Versions before 2.0 were a web page
-inside the app. On first start, 2.0 picks up their data automatically: it reads
-the same save file if there is one, and otherwise recovers the data from that
-version's browser storage (a hidden WebView at the old address reads it back
-once). Backups from the earlier version import unchanged.
+**Older backups.** Plate Check 3 can read backups exported by older versions.
+Transfer from the legacy app explicitly with **Me → Export backup** and
+**Me → Import backup**; the separate Android apps have independent storage.
 
 Calorie values are approximate home-style portions and can be off by 20% or
 more. Oil and ghee cause most of the error, which is why they have their own
